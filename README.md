@@ -47,7 +47,7 @@ If the Gemini API is unavailable (no key, rate limited, etc.), the system falls 
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/uptime-monitor.git
+git clone https://github.com/AbrahamAngel/uptime-monitor.git
 cd uptime-monitor
 ```
 
