@@ -119,12 +119,12 @@ python manage.py run_checks
 - **Backend:** Django 4.2+ (Python)
 - **Database:** SQLite (easy to set up; works well for this scale)
 - **Frontend:** Bootstrap 5, Chart.js, Bootstrap Icons
-- **AI:** Google Gemini 2.0 Flash (via `google-genai` SDK)
+- **AI:** Google Gemini 3.8-flash(via `google-genai` SDK)
 - **Monitoring:** Python `requests` library with timeout handling
 
 ## AI Tools Used
 
-- **Google Gemini 2.0 Flash** — Generates plain-English explanations of website issues
+- **Google gemini-3.8-flash** — Generates plain-English explanations of website issues
 - **Claude (Anthropic)** — Assisted with code scaffolding and architecture decisions
 
 ## What I'd Improve
