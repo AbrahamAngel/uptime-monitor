@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ site.name }} — Uptime Monitor{% endblock %}
+
+{% block content %}
+<div class="d-flex align-items-center gap-3 mb-4">
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-custom btn-sm">
+        <i class="bi bi-arrow-left"></i>
+    </a>
+    <div>
+        <h4 class="mb-0 d-flex align-items-center gap-2">
+            <span class="status-dot {{ status }}"></span>
+            {{ site.name }}
+        </h4>
+        <div class="text-muted small">{{ site.url }}</div>
+    </div>
+    <span class="status-badge status-{{ status }} ms-auto">{{ status }}</span>
+</div>
+
+<!-- Stats -->
+<div class="row g-4 mb-4">
+    <div class="col-md-4">
+        <div class="card p-4 text-center">
+            <div class="text-muted small">Current Status</div>
+            <div class="response-time mt-1">{{ status }}</div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-4 text-center">
+            <div class="text-muted small">Uptime</div>
+            <div class="response-time mt-1">{{ uptime }}<small>%</small></div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card p-4 text-center">
+            <div class="text-muted small">Total Checks</div>
+            <div class="response-time mt-1">{{ checks|length }}</div>
+        </div>
+    </div>
+</div>
+
+<!-- Response Time Chart -->
+<div class="card p-4 mb-4">
+    <h6 class="mb-3">Response Time History</h6>
+    <div style="height: 250px;">
+        <canvas id="detail-chart"></canvas>
+    </div>
+</div>
+
+<!-- Check History Table -->
+<div class="card p-4">
+    <h6 class="mb-3">Recent Checks</h6>
+    <div class="table-responsive">
+        <table class="table table-dark table-hover" style="background: transparent;">
+            <thead>
+                <tr class="text-muted small">
+                    <th>Time</th>
+                    <th>Status</th>
+                    <th>Response Time</th>
+                    <th>HTTP Code</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for check in checks %}
+                <tr>
+                    <td class="text-muted">{{ check.checked_at|date:"M d, H:i" }}</td>
+                    <td><span class="status-badge status-{{ check.status }}">{{ check.status }}</span></td>
+                    <td>{{ check.response_time_ms|default:"—" }} ms</td>
+                    <td>{{ check.status_code|default:"—" }}</td>
+                    <td>
+                        {% if check.ai_explanation %}
+                        <div class="ai-explanation p-2" style="margin: 0;">
+                            <i class="bi bi-robot"></i> {{ check.ai_explanation }}
+                        </div>
+                        {% elif check.error_message %}
+                        <span class="text-muted small">{{ check.error_message|truncatewords:15 }}</span>
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+fetch("{% url 'response_time_data' site.pk %}")
+    .then(r => r.json())
+    .then(data => {
+        if (data.labels.length === 0) return;
+
+        const colors = data.statuses.map(s => {
+            if (s === 'UP') return 'rgba(34,197,94,0.8)';
+            if (s === 'SLOW') return 'rgba(234,179,8,0.8)';
+            return 'rgba(239,68,68,0.8)';
+        });
+
+        new Chart(document.getElementById('detail-chart'), {
+            type: 'line',
+            data: {
+                labels: data.labels,
+                datasets: [{
+                    label: 'Response Time (ms)',
+                    data: data.response_times,
+                    borderColor: 'rgba(59,130,246,0.8)',
+                    backgroundColor: 'rgba(59,130,246,0.1)',
+                    fill: true,
+                    tension: 0.3,
+                    pointBackgroundColor: colors,
+                    pointRadius: 4,
+                    pointHoverRadius: 6,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.raw}ms — ${data.statuses[ctx.dataIndex]}`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: { color: '#8b8fa3', font: { size: 10 }, maxTicksLimit: 10 }
+                    },
+                    y: {
+                        grid: { color: 'rgba(255,255,255,0.05)' },
+                        ticks: {
+                            color: '#8b8fa3',
+                            callback: (v) => v + 'ms'
+                        }
+                    }
+                }
+            }
+        });
+    });
+</script>
+{% endblock %}

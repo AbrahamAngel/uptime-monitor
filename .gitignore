@@ -1,0 +1,22 @@
+# Environment
+.env
+*.pyc
+__pycache__/
+*.pyo
+u_env/
+
+# Database
+db.sqlite3
+
+# Static files (collected)
+staticfiles/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

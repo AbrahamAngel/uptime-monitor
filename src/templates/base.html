@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Uptime Monitor{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0f1117;
+            --bg-secondary: #1a1d27;
+            --bg-card: #1e2130;
+            --text-primary: #e4e6f0;
+            --text-secondary: #8b8fa3;
+            --border-color: #2a2d3e;
+            --accent-green: #22c55e;
+            --accent-yellow: #eab308;
+            --accent-red: #ef4444;
+            --accent-blue: #3b82f6;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        .navbar {
+            background-color: var(--bg-secondary) !important;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.3);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+        .status-UP { background: rgba(34,197,94,0.15); color: var(--accent-green); }
+        .status-SLOW { background: rgba(234,179,8,0.15); color: var(--accent-yellow); }
+        .status-DOWN { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+        .status-UNKNOWN { background: rgba(139,143,163,0.15); color: var(--text-secondary); }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .status-dot.UP { background: var(--accent-green); box-shadow: 0 0 8px var(--accent-green); }
+        .status-dot.SLOW { background: var(--accent-yellow); box-shadow: 0 0 8px var(--accent-yellow); }
+        .status-dot.DOWN { background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red); }
+
+        .uptime-bar {
+            height: 6px;
+            border-radius: 3px;
+            background: var(--bg-primary);
+            overflow: hidden;
+        }
+        .uptime-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+
+        .btn-add {
+            background: var(--accent-blue);
+            border: none;
+            color: white;
+            border-radius: 8px;
+        }
+        .btn-add:hover { background: #2563eb; color: white; }
+
+        .btn-outline-custom {
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            border-radius: 8px;
+            background: transparent;
+        }
+        .btn-outline-custom:hover {
+            border-color: var(--accent-blue);
+            color: var(--accent-blue);
+            background: rgba(59,130,246,0.1);
+        }
+
+        .form-control, .form-control:focus {
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            border-radius: 8px;
+        }
+        .form-control:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 2px rgba(59,130,246,0.2);
+        }
+        .form-control::placeholder { color: var(--text-secondary); }
+
+        .ai-explanation {
+            background: rgba(59,130,246,0.08);
+            border-left: 3px solid var(--accent-blue);
+            padding: 8px 12px;
+            border-radius: 0 8px 8px 0;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+        .ai-explanation i { color: var(--accent-blue); }
+
+        .response-time {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .response-time small {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .text-muted { color: var(--text-secondary) !important; }
+
+        .chart-container {
+            position: relative;
+            height: 120px;
+            width: 100%;
+        }
+
+        .alert {
+            border: none;
+            border-radius: 8px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+        .empty-state i {
+            font-size: 3rem;
+            margin-bottom: 16px;
+            color: var(--border-color);
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar navbar-dark px-4 py-3">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'dashboard' %}">
+            <i class="bi bi-activity" style="color: var(--accent-green); font-size: 1.3rem;"></i>
+            <strong>Uptime Monitor</strong>
+        </a>
+        <div class="d-flex gap-2">
+            <a href="{% url 'check_all_now' %}" class="btn btn-outline-custom btn-sm">
+                <i class="bi bi-arrow-clockwise"></i> Check All
+            </a>
+        </div>
+    </nav>
+
+    <div class="container-fluid px-4 py-4">
+        {% if messages %}
+        {% for message in messages %}
+        <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

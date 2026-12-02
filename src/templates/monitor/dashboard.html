@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<!-- Add Website Form -->
+<div class="card p-4 mb-4">
+    <form method="post" action="{% url 'add_website' %}" class="row g-3 align-items-end">
+        {% csrf_token %}
+        <div class="col-md-5">
+            <label class="form-label text-muted small">Website URL</label>
+            <input type="text" name="url" class="form-control" placeholder="https://example.com" required>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label text-muted small">Display Name (optional)</label>
+            <input type="text" name="name" class="form-control" placeholder="My Website">
+        </div>
+        <div class="col-md-3">
+            <button type="submit" class="btn btn-add w-100">
+                <i class="bi bi-plus-lg"></i> Add Website
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Website Cards -->
+{% if website_data %}
+<div class="row g-4">
+    {% for item in website_data %}
+    <div class="col-lg-6 col-xl-4">
+        <div class="card p-4 h-100">
+            <!-- Header -->
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div class="d-flex align-items-center gap-2" style="min-width: 0;">
+                    <span class="status-dot {{ item.status }}"></span>
+                    <h6 class="mb-0 text-truncate">{{ item.site.name }}</h6>
+                </div>
+                <span class="status-badge status-{{ item.status }}">{{ item.status }}</span>
+            </div>
+
+            <!-- URL -->
+            <div class="text-muted small mb-3 text-truncate">
+                <i class="bi bi-link-45deg"></i> {{ item.site.url }}
+            </div>
+
+            <!-- Stats Row -->
+            <div class="row g-3 mb-3">
+                <div class="col-6">
+                    <div class="text-muted small">Response Time</div>
+                    <div class="response-time">
+                        {% if item.response_time is not None %}
+                            {{ item.response_time }}<small>ms</small>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted small">Uptime</div>
+                    <div class="response-time">
+                        {{ item.uptime }}<small>%</small>
+                    </div>
+                    <div class="uptime-bar mt-1">
+                        <div class="uptime-fill" style="
+                            width: {{ item.uptime }}%;
+                            background: {% if item.uptime >= 99 %}var(--accent-green){% elif item.uptime >= 95 %}var(--accent-yellow){% else %}var(--accent-red){% endif %};
+                        "></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Response Time Chart -->
+            <div class="chart-container mb-3">
+                <canvas id="chart-{{ item.site.pk }}"></canvas>
+            </div>
+
+            <!-- AI Explanation (if issue) -->
+            {% if item.ai_explanation %}
+            <div class="ai-explanation">
+                <i class="bi bi-robot"></i>
+                <strong>AI:</strong> {{ item.ai_explanation }}
+            </div>
+            {% endif %}
+
+            <!-- Actions -->
+            <div class="d-flex justify-content-between align-items-center mt-3 pt-2" style="border-top: 1px solid var(--border-color);">
+                <div class="text-muted small">
+                    {% if item.latest_check %}
+                        Last checked: {{ item.latest_check.checked_at|timesince }} ago
+                    {% else %}
+                        Not checked yet
+                    {% endif %}
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'check_now' item.site.pk %}" class="btn btn-outline-custom btn-sm" title="Check now">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
+                    <a href="{% url 'site_detail' item.site.pk %}" class="btn btn-outline-custom btn-sm" title="Details">
+                        <i class="bi bi-graph-up"></i>
+                    </a>
+                    <a href="{% url 'remove_website' item.site.pk %}" class="btn btn-outline-custom btn-sm"
+                       title="Remove"
+                       onclick="return confirm('Remove {{ item.site.name }} from monitoring?')">
+                        <i class="bi bi-trash"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <i class="bi bi-globe2 d-block"></i>
+    <h5>No websites monitored yet</h5>
+    <p class="text-muted">Add a website above to start monitoring its uptime.</p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    {% for item in website_data %}
+    fetch("{% url 'response_time_data' item.site.pk %}")
+        .then(r => r.json())
+        .then(data => {
+            const ctx = document.getElementById('chart-{{ item.site.pk }}');
+            if (!ctx || data.labels.length === 0) return;
+
+            const colors = data.statuses.map(s => {
+                if (s === 'UP') return 'rgba(34,197,94,0.8)';
+                if (s === 'SLOW') return 'rgba(234,179,8,0.8)';
+                return 'rgba(239,68,68,0.8)';
+            });
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        data: data.response_times,
+                        backgroundColor: colors,
+                        borderRadius: 3,
+                        borderSkipped: false,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.raw}ms`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            display: false,
+                        },
+                        y: {
+                            display: true,
+                            grid: { color: 'rgba(255,255,255,0.05)' },
+                            ticks: {
+                                color: '#8b8fa3',
+                                font: { size: 10 },
+                                callback: (v) => v + 'ms',
+                                maxTicksLimit: 3,
+                            }
+                        }
+                    }
+                }
+            });
+        });
+    {% endfor %}
+});
+</script>
+{% endblock %}
